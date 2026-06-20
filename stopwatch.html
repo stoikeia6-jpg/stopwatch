@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>별 헤는 밤 스탑워치</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: #030818;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif KR', Georgia, serif;
+  overflow: hidden;
+}
+
+/* 별이 흐르는 배경 */
+#bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+}
+
+.poem {
+  color: #aac4e8;
+  font-size: 0.85rem;
+  letter-spacing: 0.25em;
+  opacity: 0.7;
+  text-shadow: 0 0 12px #6ab0ff;
+}
+
+/* 별자리 숫자 캔버스 */
+#clock-canvas {
+  filter: drop-shadow(0 0 18px #7eb8ff88);
+}
+
+/* 랩 타임 */
+.laps {
+  max-height: 180px;
+  overflow-y: auto;
+  width: 420px;
+  scrollbar-width: thin;
+  scrollbar-color: #334 transparent;
+}
+
+.lap-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #1a2a4a;
+  font-size: 0.82rem;
+  color: #7099cc;
+  font-variant-numeric: tabular-nums;
+}
+
+.lap-item.fast { color: #7fffb2; text-shadow: 0 0 8px #00ff7788; }
+.lap-item.slow { color: #ff8888; text-shadow: 0 0 8px #ff444488; }
+
+/* ─── 초상화 버튼 ─── */
+.buttons {
+  display: flex;
+  gap: 28px;
+  align-items: flex-end;
+}
+
+.portrait-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  transition: transform 0.15s;
+}
+
+.portrait-btn:active { transform: scale(0.93); }
+
+.portrait-btn .name {
+  font-size: 0.7rem;
+  color: #7799cc;
+  letter-spacing: 0.1em;
+}
+
+.portrait-btn .role {
+  font-size: 0.6rem;
+  color: #445577;
+  letter-spacing: 0.05em;
+}
+
+/* SVG 초상화 크기 */
+.portrait-btn svg {
+  border-radius: 50%;
+  box-shadow: 0 0 18px #00000088;
+  transition: box-shadow 0.2s;
+}
+
+.portrait-btn:hover svg {
+  box-shadow: 0 0 28px #aaccff66;
+}
+
+#btn-start svg { width:100px; height:100px; }
+#btn-lap svg, #btn-reset svg { width:76px; height:76px; opacity: 0.75; }
+#btn-lap:disabled svg, #btn-reset:disabled svg { opacity: 0.3; cursor: default; }
+#btn-lap:disabled, #btn-reset:disabled { cursor: default; }
+
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="container">
+  <div class="poem">季節이 지나가는 하늘에는 가을로 가득 차 있습니다</div>
+
+  <canvas id="clock-canvas" width="440" height="110"></canvas>
+
+  <div class="buttons">
+
+    <!-- 폴 고갱 (랩) -->
+    <button class="portrait-btn" id="btn-lap" disabled>
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="bg-g" cx="50%" cy="40%" r="60%">
+            <stop offset="0%" stop-color="#3a2510"/>
+            <stop offset="100%" stop-color="#1a0e06"/>
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="50" fill="url(#bg-g)"/>
+        <!-- 고갱 얼굴 -->
+        <ellipse cx="50" cy="42" rx="20" ry="24" fill="#c8956a"/>
+        <!-- 이마 그늘 -->
+        <ellipse cx="50" cy="30" rx="20" ry="10" fill="#a07050" opacity="0.5"/>
+        <!-- 눈썹 -->
+        <path d="M36 36 Q42 33 46 36" stroke="#5a3018" stroke-width="1.8" fill="none"/>
+        <path d="M54 36 Q58 33 64 36" stroke="#5a3018" stroke-width="1.8" fill="none"/>
+        <!-- 눈 -->
+        <ellipse cx="42" cy="40" rx="4" ry="3" fill="#2a1a08"/>
+        <ellipse cx="58" cy="40" rx="4" ry="3" fill="#2a1a08"/>
+        <circle cx="43" cy="39" r="1" fill="#fff" opacity="0.6"/>
+        <circle cx="59" cy="39" r="1" fill="#fff" opacity="0.6"/>
+        <!-- 코 -->
+        <path d="M48 44 Q50 50 52 44" stroke="#9a6040" stroke-width="1.2" fill="none"/>
+        <ellipse cx="46" cy="50" rx="3" ry="2" fill="#b87858" opacity="0.5"/>
+        <ellipse cx="54" cy="50" rx="3" ry="2" fill="#b87858" opacity="0.5"/>
+        <!-- 입 -->
+        <path d="M42 56 Q50 61 58 56" stroke="#8a4030" stroke-width="1.5" fill="none"/>
+        <!-- 수염 -->
+        <path d="M42 58 Q50 65 58 58" stroke="#5a2810" stroke-width="0.8" fill="none" opacity="0.5"/>
+        <!-- 모자 -->
+        <rect x="28" y="14" width="44" height="6" rx="2" fill="#2a3a1a"/>
+        <rect x="24" y="18" width="52" height="4" rx="1" fill="#3a4a2a"/>
+        <!-- 옷깃 -->
+        <path d="M30 66 Q35 70 50 72 Q65 70 70 66 L68 100 L32 100 Z" fill="#1a2a3a"/>
+        <path d="M50 72 L46 100 M50 72 L54 100" stroke="#0a1a2a" stroke-width="1"/>
+        <!-- 밝은 셔츠 -->
+        <path d="M40 68 Q50 74 60 68 L58 100 L42 100 Z" fill="#c8a060" opacity="0.4"/>
+      </svg>
+      <span class="name">Paul Gauguin</span>
+      <span class="role">랩 · 동료 화가</span>
+    </button>
+
+    <!-- 반 고흐 (시작/중지) -->
+    <button class="portrait-btn" id="btn-start">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="bg-v" cx="50%" cy="45%" r="65%">
+            <stop offset="0%" stop-color="#1a3050"/>
+            <stop offset="100%" stop-color="#080e1e"/>
+          </radialGradient>
+          <!-- 소용돌이 패턴 -->
+          <filter id="glow-v">
+            <feGaussianBlur stdDeviation="1.5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="60" cy="60" r="60" fill="url(#bg-v)"/>
+        <!-- 고흐 스타일 배경 소용돌이 -->
+        <path d="M10 30 Q30 20 50 35 Q70 50 90 30 Q110 10 115 40" stroke="#2244aa" stroke-width="2" fill="none" opacity="0.4"/>
+        <path d="M5 50 Q25 40 45 55 Q65 70 85 50 Q105 30 118 55" stroke="#3355bb" stroke-width="2" fill="none" opacity="0.4"/>
+        <path d="M5 70 Q25 60 45 75 Q65 90 90 70 Q108 55 115 80" stroke="#2244aa" stroke-width="2" fill="none" opacity="0.3"/>
+        <!-- 얼굴 -->
+        <ellipse cx="60" cy="55" rx="23" ry="27" fill="#d4a574"/>
+        <!-- 이마 -->
+        <ellipse cx="60" cy="36" rx="22" ry="11" fill="#c89060" opacity="0.6"/>
+        <!-- 눈썹 (짙은) -->
+        <path d="M44 46 Q51 42 55 46" stroke="#7a4020" stroke-width="2.2" fill="none"/>
+        <path d="M65 46 Q69 42 76 46" stroke="#7a4020" stroke-width="2.2" fill="none"/>
+        <!-- 눈 (푸른 눈) -->
+        <ellipse cx="51" cy="51" rx="5" ry="3.5" fill="#1a3060"/>
+        <ellipse cx="69" cy="51" rx="5" ry="3.5" fill="#1a3060"/>
+        <ellipse cx="51" cy="51" rx="3" ry="2.5" fill="#3060c0"/>
+        <ellipse cx="69" cy="51" rx="3" ry="2.5" fill="#3060c0"/>
+        <circle cx="52.5" cy="50" r="1.2" fill="#fff" opacity="0.8"/>
+        <circle cx="70.5" cy="50" r="1.2" fill="#fff" opacity="0.8"/>
+        <!-- 코 (길고 뚜렷) -->
+        <path d="M58 56 L56 68 Q60 71 64 68 L62 56" stroke="#b07848" stroke-width="1.2" fill="#c89060"/>
+        <!-- 수염 (붉은 턱수염) -->
+        <path d="M42 72 Q50 82 60 83 Q70 82 78 72" fill="#c06030" opacity="0.8"/>
+        <path d="M44 74 Q50 79 60 80 Q70 79 76 74" fill="#d07040"/>
+        <!-- 입 -->
+        <path d="M52 73 Q60 78 68 73" stroke="#8a3020" stroke-width="1.5" fill="none"/>
+        <!-- 붕대 (잘린 귀) - 오른쪽 -->
+        <rect x="78" y="58" width="10" height="18" rx="3" fill="#e8dcc8"/>
+        <path d="M78 62 Q84 65 88 68" stroke="#ccbbaa" stroke-width="1.5" fill="none"/>
+        <path d="M78 68 Q84 71 88 74" stroke="#ccbbaa" stroke-width="1.5" fill="none"/>
+        <!-- 모자 (펠트 모자) -->
+        <ellipse cx="60" cy="29" rx="28" ry="6" fill="#1a2030"/>
+        <rect x="36" y="8" width="48" height="22" rx="5" fill="#1a2030"/>
+        <path d="M36 18 Q60 14 84 18" stroke="#2a3040" stroke-width="2" fill="none"/>
+        <!-- 파이프 -->
+        <path d="M44 78 Q40 82 38 86 Q42 88 44 84" stroke="#5a3010" stroke-width="2" fill="none"/>
+        <ellipse cx="38" cy="87" rx="4" ry="3" fill="#3a2008"/>
+        <!-- 옷 (파란 코트) -->
+        <path d="M37 82 Q42 88 60 90 Q78 88 83 82 L88 120 L32 120 Z" fill="#203060"/>
+        <path d="M60 90 L57 120 M60 90 L63 120" stroke="#162040" stroke-width="1.5"/>
+        <!-- 별 장식 버튼 상태 -->
+        <text x="60" y="114" text-anchor="middle" font-size="9" fill="#aaccff" id="v-label">시작</text>
+      </svg>
+      <span class="name">Vincent van Gogh</span>
+      <span class="role">시작 · 정지</span>
+    </button>
+
+    <!-- 테오 반 고흐 (리셋) -->
+    <button class="portrait-btn" id="btn-reset">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="bg-t" cx="50%" cy="40%" r="60%">
+            <stop offset="0%" stop-color="#2a1808"/>
+            <stop offset="100%" stop-color="#0e0806"/>
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="50" fill="url(#bg-t)"/>
+        <!-- 테오 얼굴 (형과 비슷하지만 더 젊고 단정) -->
+        <ellipse cx="50" cy="46" rx="19" ry="22" fill="#c8956a"/>
+        <!-- 이마 -->
+        <ellipse cx="50" cy="33" rx="18" ry="9" fill="#b07848" opacity="0.5"/>
+        <!-- 눈썹 -->
+        <path d="M37 39 Q43 36 47 39" stroke="#6a3818" stroke-width="1.6" fill="none"/>
+        <path d="M53 39 Q57 36 63 39" stroke="#6a3818" stroke-width="1.6" fill="none"/>
+        <!-- 눈 (갈색) -->
+        <ellipse cx="43" cy="43" rx="4" ry="3" fill="#2a1808"/>
+        <ellipse cx="57" cy="43" rx="4" ry="3" fill="#2a1808"/>
+        <ellipse cx="43" cy="43" rx="2.5" ry="2" fill="#6a3010"/>
+        <ellipse cx="57" cy="43" rx="2.5" ry="2" fill="#6a3010"/>
+        <circle cx="44" cy="42" r="1" fill="#fff" opacity="0.7"/>
+        <circle cx="58" cy="42" r="1" fill="#fff" opacity="0.7"/>
+        <!-- 코 -->
+        <path d="M48 47 Q50 53 52 47" stroke="#9a6040" stroke-width="1.2" fill="none"/>
+        <ellipse cx="46.5" cy="52" rx="2.5" ry="1.8" fill="#b07050" opacity="0.5"/>
+        <ellipse cx="53.5" cy="52" rx="2.5" ry="1.8" fill="#b07050" opacity="0.5"/>
+        <!-- 입 (미소) -->
+        <path d="M41 58 Q50 64 59 58" stroke="#8a3828" stroke-width="1.4" fill="none"/>
+        <!-- 콧수염 (얇게) -->
+        <path d="M43 57 Q50 59 57 57" stroke="#6a3010" stroke-width="1" fill="none" opacity="0.6"/>
+        <!-- 머리카락 (빗어 넘긴) -->
+        <path d="M32 33 Q40 20 60 22 Q75 24 68 33" fill="#7a4820"/>
+        <path d="M32 33 Q36 25 50 24" stroke="#5a3010" stroke-width="1.5" fill="none"/>
+        <!-- 정장 (깔끔한 신사) -->
+        <path d="M30 68 Q35 74 50 76 Q65 74 70 68 L72 100 L28 100 Z" fill="#1a1a2a"/>
+        <!-- 넥타이 -->
+        <path d="M46 70 L50 76 L54 70 L52 68 L48 68 Z" fill="#882020"/>
+        <!-- 흰 셔츠 칼라 -->
+        <path d="M44 67 L48 72 L50 76 L52 72 L56 67 L50 70 Z" fill="#e8e8e0" opacity="0.6"/>
+      </svg>
+      <span class="name">Theo van Gogh</span>
+      <span class="role">재설정 · 후원자 동생</span>
+    </button>
+
+  </div>
+
+  <div class="laps" id="laps"></div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// 배경 별밭
+// ──────────────────────────────────────────────
+const bgCanvas = document.getElementById('bg');
+const bgCtx = bgCanvas.getContext('2d');
+let stars = [];
+let swirls = [];
+
+function resizeBg() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+
+function initStars() {
+  stars = [];
+  for (let i = 0; i < 320; i++) {
+    stars.push({
+      x: Math.random() * bgCanvas.width,
+      y: Math.random() * bgCanvas.height,
+      r: Math.random() * 1.6 + 0.2,
+      brightness: Math.random(),
+      speed: Math.random() * 0.006 + 0.002,
+      hue: Math.random() * 60 + 180
+    });
+  }
+  // 소용돌이 흔적 (반 고흐 스타일)
+  swirls = [];
+  for (let i = 0; i < 6; i++) {
+    swirls.push({
+      x: Math.random() * bgCanvas.width,
+      y: Math.random() * bgCanvas.height * 0.7,
+      r: Math.random() * 60 + 40,
+      angle: Math.random() * Math.PI * 2,
+      speed: (Math.random() - 0.5) * 0.003
+    });
+  }
+}
+
+function drawBg(t) {
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+  // 밤하늘 그라디언트
+  const grad = bgCtx.createLinearGradient(0, 0, 0, bgCanvas.height);
+  grad.addColorStop(0, '#020a1e');
+  grad.addColorStop(0.5, '#050f28');
+  grad.addColorStop(1, '#0a0510');
+  bgCtx.fillStyle = grad;
+  bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+  // 소용돌이 구름
+  swirls.forEach(s => {
+    s.angle += s.speed;
+    bgCtx.save();
+    bgCtx.translate(s.x, s.y);
+    for (let j = 0; j < 5; j++) {
+      const a = s.angle + j * 1.2;
+      const rr = s.r * (1 - j * 0.15);
+      bgCtx.beginPath();
+      bgCtx.ellipse(
+        Math.cos(a) * rr * 0.3, Math.sin(a) * rr * 0.15,
+        rr, rr * 0.3, a, 0, Math.PI * 2
+      );
+      bgCtx.strokeStyle = `rgba(60,100,200,${0.03 + j * 0.01})`;
+      bgCtx.lineWidth = 10 - j * 1.5;
+      bgCtx.stroke();
+    }
+    bgCtx.restore();
+  });
+
+  // 별
+  stars.forEach(s => {
+    s.brightness += s.speed;
+    const alpha = 0.4 + 0.6 * Math.abs(Math.sin(s.brightness));
+    bgCtx.beginPath();
+    bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = `hsla(${s.hue},80%,90%,${alpha})`;
+    bgCtx.fill();
+    // 빛 후광
+    if (s.r > 1.2) {
+      bgCtx.beginPath();
+      bgCtx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
+      bgCtx.fillStyle = `hsla(${s.hue},80%,80%,${alpha * 0.12})`;
+      bgCtx.fill();
+    }
+  });
+}
+
+// ──────────────────────────────────────────────
+// 별자리 숫자 (도트 매트릭스)
+// ──────────────────────────────────────────────
+const DIGIT = [
+  // 0
+  [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[2,2],[0,3],[2,3],[0,4],[1,4],[2,4]],
+  // 1
+  [[1,0],[1,1],[1,2],[1,3],[1,4]],
+  // 2
+  [[0,0],[1,0],[2,0],[2,1],[0,2],[1,2],[2,2],[0,3],[0,4],[1,4],[2,4]],
+  // 3
+  [[0,0],[1,0],[2,0],[2,1],[0,2],[1,2],[2,2],[2,3],[0,4],[1,4],[2,4]],
+  // 4
+  [[0,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2],[2,3],[2,4]],
+  // 5
+  [[0,0],[1,0],[2,0],[0,1],[0,2],[1,2],[2,2],[2,3],[0,4],[1,4],[2,4]],
+  // 6
+  [[0,0],[1,0],[2,0],[0,1],[0,2],[1,2],[2,2],[0,3],[2,3],[0,4],[1,4],[2,4]],
+  // 7
+  [[0,0],[1,0],[2,0],[2,1],[2,2],[2,3],[2,4]],
+  // 8
+  [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2],[0,3],[2,3],[0,4],[1,4],[2,4]],
+  // 9
+  [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2],[2,3],[0,4],[1,4],[2,4]]
+];
+
+const clockCanvas = document.getElementById('clock-canvas');
+const ctx = clockCanvas.getContext('2d');
+const CW = clockCanvas.width, CH = clockCanvas.height;
+const DOT = 12, GAP = 6, DOFF = DOT + GAP;
+
+// 각 자릿수의 시작 X 오프셋
+// 형식: MM:SS.cc → 6자리 + 콜론 + 점
+const LAYOUT = [0, 1, null, 2, 3, 'dot', 4, 5];
+// 픽셀 단위 x 위치 계산
+const digitW = 3 * DOFF - GAP + 14;
+const colonW = 18;
+const dotW = 14;
+const totalW = digitW * 6 + colonW * 1 + dotW;
+
+function getDigitX(slot) {
+  // slot: d0 d1 : d2 d3 . d4 d5
+  const positions = [];
+  let x = (CW - totalW) / 2;
+  positions.push(x); x += digitW;
+  positions.push(x); x += digitW + colonW;
+  positions.push(x); x += digitW;
+  positions.push(x); x += digitW + dotW;
+  positions.push(x); x += digitW;
+  positions.push(x);
+  return positions[slot];
+}
+
+// 별 파티클들 (숫자용)
+let digitStars = {};
+
+function buildDigitStars(key, dots) {
+  if (digitStars[key]) return digitStars[key];
+  const arr = dots.map(([gx, gy]) => ({
+    gx, gy,
+    ox: (Math.random() - 0.5) * 2,
+    oy: (Math.random() - 0.5) * 2,
+    phase: Math.random() * Math.PI * 2,
+    speed: Math.random() * 0.04 + 0.02,
+    hue: Math.random() * 40 + 200
+  }));
+  digitStars[key] = arr;
+  return arr;
+}
+
+function drawDigit(ctx, d, x0, y0, t) {
+  if (d < 0 || d > 9) return;
+  const dots = DIGIT[d];
+  const stars = buildDigitStars(`${d}_${Math.floor(x0)}`, dots);
+  dots.forEach((_, i) => {
+    const [gx, gy] = dots[i];
+    const s = stars[i];
+    s.phase += s.speed;
+    const alpha = 0.65 + 0.35 * Math.sin(s.phase);
+    const cx = x0 + gx * DOFF + s.ox;
+    const cy = y0 + gy * DOFF + s.oy;
+    const r = DOT * 0.38;
+
+    // 별 본체
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${s.hue},80%,88%,${alpha})`;
+    ctx.fill();
+
+    // 별 후광
+    const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 4);
+    grd.addColorStop(0, `hsla(${s.hue},90%,90%,${alpha * 0.5})`);
+    grd.addColorStop(1, `hsla(${s.hue},80%,70%,0)`);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 4, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+  });
+
+  // 별자리 선 (인접 점 연결)
+  ctx.strokeStyle = `rgba(160,210,255,0.12)`;
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < dots.length - 1; i++) {
+    const [ax, ay] = dots[i];
+    const [bx, by] = dots[i + 1];
+    if (Math.abs(ax - bx) <= 1 && Math.abs(ay - by) <= 1) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + ax * DOFF, y0 + ay * DOFF);
+      ctx.lineTo(x0 + bx * DOFF, y0 + by * DOFF);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawColon(ctx, x, y, t) {
+  const alpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 0.003));
+  [1.5, 3].forEach(gy => {
+    ctx.beginPath();
+    ctx.arc(x + 6, y + gy * DOFF, DOT * 0.38, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180,220,255,${alpha})`;
+    ctx.fill();
+  });
+}
+
+function drawDot(ctx, x, y) {
+  ctx.beginPath();
+  ctx.arc(x + 5, y + 4 * DOFF, DOT * 0.38, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(180,220,255,0.7)';
+  ctx.fill();
+}
+
+function drawClock(timeMs, t) {
+  ctx.clearRect(0, 0, CW, CH);
+  const totalSec = Math.floor(timeMs / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  const cs = Math.floor((timeMs % 1000) / 10);
+  const digits = [
+    Math.floor(min / 10), min % 10,
+    Math.floor(sec / 10), sec % 10,
+    Math.floor(cs / 10), cs % 10
+  ];
+  const ys = [CH / 2 - (4 * DOFF) / 2 - DOT / 2];
+  const y0 = ys[0];
+  const xs = Array.from({length: 6}, (_, i) => getDigitX(i));
+  const colonX = xs[1] + digitW;
+  const dotX = xs[3] + digitW;
+
+  drawDigit(ctx, digits[0], xs[0], y0, t);
+  drawDigit(ctx, digits[1], xs[1], y0, t);
+  drawColon(ctx, colonX, y0, t);
+  drawDigit(ctx, digits[2], xs[2], y0, t);
+  drawDigit(ctx, digits[3], xs[3], y0, t);
+  drawDot(ctx, dotX, y0);
+  drawDigit(ctx, digits[4], xs[4], y0, t);
+  drawDigit(ctx, digits[5], xs[5], y0, t);
+}
+
+// ──────────────────────────────────────────────
+// 스탑워치 로직
+// ──────────────────────────────────────────────
+let startTime = 0, elapsed = 0, running = false;
+let laps = [], rafId;
+
+const btnStart = document.getElementById('btn-start');
+const btnLap   = document.getElementById('btn-lap');
+const btnReset = document.getElementById('btn-reset');
+const lapsEl   = document.getElementById('laps');
+const vLabel   = document.getElementById('v-label');
+
+function getElapsed() {
+  return elapsed + (running ? Date.now() - startTime : 0);
+}
+
+function renderLaps() {
+  if (!laps.length) { lapsEl.innerHTML = ''; return; }
+  const splits = laps.map(l => l.split);
+  const fastest = Math.min(...splits);
+  const slowest = Math.max(...splits);
+  lapsEl.innerHTML = laps.slice().reverse().map((lap, ri) => {
+    const idx = laps.length - ri;
+    const cls = laps.length > 1 ? (lap.split === fastest ? 'fast' : lap.split === slowest ? 'slow' : '') : '';
+    return `<div class="lap-item ${cls}">
+      <span>랩 ${idx}</span>
+      <span>${fmtTime(lap.split)}</span>
+    </div>`;
+  }).join('');
+}
+
+function fmtTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  const cs = Math.floor((ms % 1000) / 10);
+  return `${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+}
+
+btnStart.addEventListener('click', () => {
+  if (!running) {
+    startTime = Date.now();
+    running = true;
+    vLabel.textContent = '중지';
+    btnLap.disabled = false;
+  } else {
+    elapsed += Date.now() - startTime;
+    running = false;
+    vLabel.textContent = '시작';
+    btnLap.disabled = true;
+  }
+});
+
+btnLap.addEventListener('click', () => {
+  if (!running) return;
+  const now = getElapsed();
+  const prev = laps.length ? laps[laps.length-1].total : 0;
+  laps.push({ total: now, split: now - prev });
+  renderLaps();
+});
+
+btnReset.addEventListener('click', () => {
+  running = false;
+  elapsed = 0;
+  laps = [];
+  vLabel.textContent = '시작';
+  btnLap.disabled = true;
+  lapsEl.innerHTML = '';
+});
+
+// ──────────────────────────────────────────────
+// 메인 루프
+// ──────────────────────────────────────────────
+resizeBg();
+initStars();
+window.addEventListener('resize', () => { resizeBg(); initStars(); });
+
+function loop(t) {
+  drawBg(t);
+  drawClock(getElapsed(), t);
+  rafId = requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
